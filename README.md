@@ -19,11 +19,16 @@ A full-stack team task management application built with React, Express, Postgre
 - **Dashboard** — Personal task overview, status filters, overdue task highlights
 - **Responsive UI** — Works on desktop and mobile
 
-## Demo Accounts
+## User Roles & Assignment
+
+The project implements Role-Based Access Control (RBAC) with two roles: `admin` and `member`.
+
+- The `admin` role is dynamically assigned during registration if the user's email matches the `ADMIN_EMAIL` environment variable.
+- All other users default to the `member` role upon registration.
 
 | Email | Password | Role |
 |-------|----------|------|
-| alice@example.com | password123 | Admin |
+| alice@example.com | password123 | Admin (If ADMIN_EMAIL=alice@example.com) |
 | bob@example.com | password123 | Member |
 
 ## Environment Variables
@@ -32,14 +37,18 @@ Create a `.env` file (or set in your platform):
 
 ```env
 # Database
-DATABASE_URL=postgresql://user:password@host:5432/dbname
+DATABASE_PATH=../../data/db.sqlite
 
-# JWT
+# JWT Authentication
 JWT_SECRET=your-secret-key-here
 
 # Server
-PORT=8080
+PORT=5000
 NODE_ENV=development
+
+# Role-Based Access Control (RBAC)
+# User registering with this exact email becomes an Admin.
+ADMIN_EMAIL=admin@example.com
 ```
 
 ## Local Development

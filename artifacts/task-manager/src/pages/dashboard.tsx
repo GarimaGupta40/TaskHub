@@ -36,15 +36,14 @@ export default function Dashboard() {
     }
   });
 
-  const { data: myTasks, isLoading: loadingTasks } = useGetMyTasks({
-    query: {
-      ...(taskFilter !== "all" ? { status: taskFilter } : {}),
+  const { data: myTasks, isLoading: loadingTasks } = useGetMyTasks(
+    taskFilter !== "all" ? { status: taskFilter } : {},
+    {
+      query: {
+        queryKey: getGetMyTasksQueryKey(taskFilter !== "all" ? { status: taskFilter } : {})
+      }
     }
-  }, {
-    query: {
-      queryKey: getGetMyTasksQueryKey({ ...(taskFilter !== "all" ? { status: taskFilter } : {}) })
-    }
-  });
+  );
 
   const { data: overdueTasks, isLoading: loadingOverdue } = useGetOverdueTasks({
     query: {

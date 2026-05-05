@@ -11,6 +11,7 @@ import {
   useCreateTask,
   useUpdateProject,
   useListUsers,
+  getListUsersQueryKey,
   useAddProjectMember,
   useRemoveProjectMember,
   CreateTaskBodyStatus,
@@ -59,6 +60,7 @@ export default function ProjectDetail() {
 
   const { data: users } = useListUsers({
     query: {
+      queryKey: getListUsersQueryKey(),
       enabled: isAdmin
     }
   });
@@ -103,9 +105,9 @@ export default function ProjectDetail() {
 
   function onTaskSubmit(values: z.infer<typeof taskSchema>) {
     createTaskMutation.mutate({
+      projectId,
       data: {
         ...values,
-        projectId,
         dueDate: values.dueDate ? values.dueDate.toISOString() : null,
       } as any // API type mismatch mitigation
     });

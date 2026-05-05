@@ -1,17 +1,12 @@
 import { Router, type IRouter } from "express";
-import { db, tasksTable, projectsTable, projectMembersTable, usersTable } from "@workspace/db";
+import { db, tasksTable, projectsTable, projectMembersTable } from "@workspace/db";
 import { eq, and, lt, inArray, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
-async function enrichTask(task: typeof tasksTable.$inferSelect, projectName?: string, assignedUserName?: string | null) {
-  return {
-    ...task,
-    projectName: projectName ?? null,
-    assignedUserName: assignedUserName ?? null,
-    isOverdue: task.dueDate ? new Date(task.dueDate) < new Date() && task.status !== "completed" : false,
-  };
+function nowIso(): string {
+  return new Date().toISOString();
 }
 
 // GET /dashboard/my-tasks
@@ -37,11 +32,12 @@ router.get("/dashboard/my-tasks", requireAuth, async (req, res): Promise<void> =
   const projectMap: Record<number, string> = {};
   for (const p of projects) projectMap[p.id] = p.name;
 
+  const now = nowIso();
   const result = tasks.map((t) => ({
     ...t,
     projectName: projectMap[t.projectId] ?? null,
     assignedUserName: null,
-    isOverdue: t.dueDate ? new Date(t.dueDate) < new Date() && t.status !== "completed" : false,
+    isOverdue: t.dueDate ? t.dueDate < now && t.status !== "completed" : false,
   }));
 
   res.json(result);
@@ -51,28 +47,29 @@ router.get("/dashboard/my-tasks", requireAuth, async (req, res): Promise<void> =
 router.get("/dashboard/summary", requireAuth, async (req, res): Promise<void> => {
   const userId = req.user!.userId;
   const isAdmin = req.user!.role === "admin";
+  const now = nowIso();
 
   // Count my tasks by status
   const myTaskCounts = await db
-    .select({ status: tasksTable.status, count: sql<number>`count(*)::int` })
+    .select({ status: tasksTable.status, count: sql<number>`count(*)` })
     .from(tasksTable)
     .where(eq(tasksTable.assignedUserId, userId))
     .groupBy(tasksTable.status);
 
-  const myPending = myTaskCounts.find((r) => r.status === "pending")?.count ?? 0;
-  const myInProgress = myTaskCounts.find((r) => r.status === "in_progress")?.count ?? 0;
-  const myCompleted = myTaskCounts.find((r) => r.status === "completed")?.count ?? 0;
+  const myPending = Number(myTaskCounts.find((r) => r.status === "pending")?.count ?? 0);
+  const myInProgress = Number(myTaskCounts.find((r) => r.status === "in_progress")?.count ?? 0);
+  const myCompleted = Number(myTaskCounts.find((r) => r.status === "completed")?.count ?? 0);
   const myTasks = myPending + myInProgress + myCompleted;
 
-  // Overdue tasks assigned to me
-  const overdueRows = await db
-    .select({ count: sql<number>`count(*)::int` })
+  // Overdue tasks assigned to me (non-completed, past due)
+  const myOverdueRows = await db
+    .select({ count: sql<number>`count(*)` })
     .from(tasksTable)
     .where(and(
       eq(tasksTable.assignedUserId, userId),
-      lt(tasksTable.dueDate, new Date()),
+      lt(tasksTable.dueDate, now),
     ));
-  const overdueCount = (overdueRows[0]?.count ?? 0);
+  const overdueCount = Number(myOverdueRows[0]?.count ?? 0);
 
   let totalTasks = myTasks;
   let pendingTasks = myPending;
@@ -82,27 +79,27 @@ router.get("/dashboard/summary", requireAuth, async (req, res): Promise<void> =>
 
   if (isAdmin) {
     const allTaskCounts = await db
-      .select({ status: tasksTable.status, count: sql<number>`count(*)::int` })
+      .select({ status: tasksTable.status, count: sql<number>`count(*)` })
       .from(tasksTable)
       .groupBy(tasksTable.status);
 
-    pendingTasks = allTaskCounts.find((r) => r.status === "pending")?.count ?? 0;
-    inProgressTasks = allTaskCounts.find((r) => r.status === "in_progress")?.count ?? 0;
-    completedTasks = allTaskCounts.find((r) => r.status === "completed")?.count ?? 0;
+    pendingTasks = Number(allTaskCounts.find((r) => r.status === "pending")?.count ?? 0);
+    inProgressTasks = Number(allTaskCounts.find((r) => r.status === "in_progress")?.count ?? 0);
+    completedTasks = Number(allTaskCounts.find((r) => r.status === "completed")?.count ?? 0);
     totalTasks = pendingTasks + inProgressTasks + completedTasks;
 
     const allOverdue = await db
-      .select({ count: sql<number>`count(*)::int` })
+      .select({ count: sql<number>`count(*)` })
       .from(tasksTable)
-      .where(lt(tasksTable.dueDate, new Date()));
-    overdueTasks = allOverdue[0]?.count ?? 0;
+      .where(lt(tasksTable.dueDate, now));
+    overdueTasks = Number(allOverdue[0]?.count ?? 0);
   }
 
   // Total projects visible to user
   let totalProjects = 0;
   if (isAdmin) {
-    const countResult = await db.select({ count: sql<number>`count(*)::int` }).from(projectsTable);
-    totalProjects = countResult[0]?.count ?? 0;
+    const countResult = await db.select({ count: sql<number>`count(*)` }).from(projectsTable);
+    totalProjects = Number(countResult[0]?.count ?? 0);
   } else {
     const memberships = await db
       .select({ projectId: projectMembersTable.projectId })
@@ -129,13 +126,14 @@ router.get("/dashboard/summary", requireAuth, async (req, res): Promise<void> =>
 // GET /dashboard/overdue-tasks
 router.get("/dashboard/overdue-tasks", requireAuth, async (req, res): Promise<void> => {
   const userId = req.user!.userId;
+  const now = nowIso();
 
   const tasks = await db
     .select()
     .from(tasksTable)
     .where(and(
       eq(tasksTable.assignedUserId, userId),
-      lt(tasksTable.dueDate, new Date()),
+      lt(tasksTable.dueDate, now),
     ))
     .orderBy(tasksTable.dueDate);
 

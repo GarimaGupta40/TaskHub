@@ -52,14 +52,13 @@ router.get("/projects", requireAuth, async (req, res): Promise<void> => {
     .where(inArray(projectsTable.id, projectIds))
     .orderBy(projectsTable.createdAt);
 
-  // get member ids and task counts for each project
   const memberRows = await db
     .select({ projectId: projectMembersTable.projectId, userId: projectMembersTable.userId })
     .from(projectMembersTable)
     .where(inArray(projectMembersTable.projectId, projectIds));
 
   const taskCounts = await db
-    .select({ projectId: tasksTable.projectId, count: sql<number>`count(*)::int` })
+    .select({ projectId: tasksTable.projectId, count: sql<number>`count(*)` })
     .from(tasksTable)
     .where(inArray(tasksTable.projectId, projectIds))
     .groupBy(tasksTable.projectId);
@@ -72,7 +71,7 @@ router.get("/projects", requireAuth, async (req, res): Promise<void> => {
 
   const countMap: Record<number, number> = {};
   for (const row of taskCounts) {
-    countMap[row.projectId] = row.count;
+    countMap[row.projectId] = Number(row.count);
   }
 
   const result = projects.map((p) => ({
@@ -151,6 +150,7 @@ router.get("/projects/:projectId", requireAuth, async (req, res): Promise<void> 
     .where(eq(tasksTable.projectId, projectId))
     .orderBy(tasksTable.createdAt);
 
+  const now = new Date().toISOString();
   const userMap: Record<number, string> = {};
   for (const m of members) userMap[m.id] = m.name;
 
@@ -158,7 +158,7 @@ router.get("/projects/:projectId", requireAuth, async (req, res): Promise<void> 
     ...t,
     projectName: project.name,
     assignedUserName: t.assignedUserId ? (userMap[t.assignedUserId] ?? null) : null,
-    isOverdue: t.dueDate ? new Date(t.dueDate) < new Date() && t.status !== "completed" : false,
+    isOverdue: t.dueDate ? t.dueDate < now && t.status !== "completed" : false,
   }));
 
   res.json({
@@ -213,15 +213,15 @@ router.put("/projects/:projectId", requireAdmin, async (req, res): Promise<void>
     .from(projectMembersTable)
     .where(eq(projectMembersTable.projectId, projectId));
 
-  const taskCount = await db
-    .select({ count: sql<number>`count(*)::int` })
+  const taskCountRows = await db
+    .select({ count: sql<number>`count(*)` })
     .from(tasksTable)
     .where(eq(tasksTable.projectId, projectId));
 
   res.json({
     ...project,
     memberIds: currentMembers.map((m) => m.userId),
-    taskCount: taskCount[0]?.count ?? 0,
+    taskCount: Number(taskCountRows[0]?.count ?? 0),
   });
 });
 
@@ -278,15 +278,15 @@ router.post("/projects/:projectId/members", requireAdmin, async (req, res): Prom
     .from(projectMembersTable)
     .where(eq(projectMembersTable.projectId, projectId));
 
-  const taskCount = await db
-    .select({ count: sql<number>`count(*)::int` })
+  const taskCountRows = await db
+    .select({ count: sql<number>`count(*)` })
     .from(tasksTable)
     .where(eq(tasksTable.projectId, projectId));
 
   res.json({
     ...project,
     memberIds: members.map((m) => m.userId),
-    taskCount: taskCount[0]?.count ?? 0,
+    taskCount: Number(taskCountRows[0]?.count ?? 0),
   });
 });
 
@@ -320,15 +320,15 @@ router.delete("/projects/:projectId/members", requireAdmin, async (req, res): Pr
     .from(projectMembersTable)
     .where(eq(projectMembersTable.projectId, projectId));
 
-  const taskCount = await db
-    .select({ count: sql<number>`count(*)::int` })
+  const taskCountRows = await db
+    .select({ count: sql<number>`count(*)` })
     .from(tasksTable)
     .where(eq(tasksTable.projectId, projectId));
 
   res.json({
     ...project,
     memberIds: members.map((m) => m.userId),
-    taskCount: taskCount[0]?.count ?? 0,
+    taskCount: Number(taskCountRows[0]?.count ?? 0),
   });
 });
 

@@ -26,11 +26,12 @@ async function enrichTask(task: typeof tasksTable.$inferSelect) {
     assignedUserName = user?.name ?? null;
   }
 
+  const now = new Date().toISOString();
   return {
     ...task,
     projectName: project?.name ?? null,
     assignedUserName,
-    isOverdue: task.dueDate ? new Date(task.dueDate) < new Date() && task.status !== "completed" : false,
+    isOverdue: task.dueDate ? task.dueDate < now && task.status !== "completed" : false,
   };
 }
 
@@ -45,13 +46,11 @@ router.get("/projects/:projectId/tasks", requireAuth, async (req, res): Promise<
   const rawStatus = Array.isArray(req.query.status) ? req.query.status[0] : req.query.status;
   const statusFilter = rawStatus as string | undefined;
 
-  let query = db
+  const tasks = await db
     .select()
     .from(tasksTable)
     .where(eq(tasksTable.projectId, projectId))
-    .$dynamic();
-
-  const tasks = await query.orderBy(tasksTable.createdAt);
+    .orderBy(tasksTable.createdAt);
 
   const filtered = statusFilter
     ? tasks.filter((t) => t.status === statusFilter)
@@ -69,11 +68,12 @@ router.get("/projects/:projectId/tasks", requireAuth, async (req, res): Promise<
   const userMap: Record<number, string> = {};
   for (const u of users) userMap[u.id] = u.name;
 
+  const now = new Date().toISOString();
   const result = filtered.map((t) => ({
     ...t,
     projectName: project?.name ?? null,
     assignedUserName: t.assignedUserId ? (userMap[t.assignedUserId] ?? null) : null,
-    isOverdue: t.dueDate ? new Date(t.dueDate) < new Date() && t.status !== "completed" : false,
+    isOverdue: t.dueDate ? t.dueDate < now && t.status !== "completed" : false,
   }));
 
   res.json(result);
@@ -101,7 +101,7 @@ router.post("/projects/:projectId/tasks", requireAdmin, async (req, res): Promis
     projectId,
     assignedUserId: assignedUserId ?? null,
     status: status ?? "pending",
-    dueDate: dueDate ?? null,
+    dueDate: dueDate ? (dueDate instanceof Date ? dueDate.toISOString() : String(dueDate)) : null,
   }).returning();
 
   const enriched = await enrichTask(task);
@@ -145,7 +145,10 @@ router.put("/tasks/:taskId", requireAdmin, async (req, res): Promise<void> => {
   if (parsed.data.description !== undefined) update.description = parsed.data.description;
   if (parsed.data.assignedUserId !== undefined) update.assignedUserId = parsed.data.assignedUserId;
   if (parsed.data.status !== undefined) update.status = parsed.data.status;
-  if (parsed.data.dueDate !== undefined) update.dueDate = parsed.data.dueDate;
+  if (parsed.data.dueDate !== undefined) {
+    const d = parsed.data.dueDate;
+    update.dueDate = d ? (d instanceof Date ? d.toISOString() : String(d)) : null;
+  }
 
   const [task] = await db.update(tasksTable).set(update).where(eq(tasksTable.id, taskId)).returning();
   if (!task) {
@@ -194,7 +197,6 @@ router.patch("/tasks/:taskId/status", requireAuth, async (req, res): Promise<voi
     return;
   }
 
-  // Members can only update their own assigned tasks
   if (req.user!.role === "member" && task.assignedUserId !== req.user!.userId) {
     res.status(403).json({ error: "You can only update tasks assigned to you" });
     return;

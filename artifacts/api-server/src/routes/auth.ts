@@ -23,12 +23,14 @@ router.post("/auth/register", async (req, res): Promise<void> => {
     return;
   }
 
+  const assignedRole = process.env.ADMIN_EMAIL && email === process.env.ADMIN_EMAIL ? "admin" : "member";
+  
   const passwordHash = await bcrypt.hash(password, 10);
   const [user] = await db.insert(usersTable).values({
     name,
     email,
     passwordHash,
-    role: role ?? "member",
+    role: assignedRole,
   }).returning();
 
   const token = signToken({ userId: user.id, role: user.role });

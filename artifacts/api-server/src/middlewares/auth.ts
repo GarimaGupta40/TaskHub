@@ -61,3 +61,7 @@ export async function requireAdmin(req: Request, res: Response, next: NextFuncti
     next();
   });
 }
+
+// Aliases to fulfill specific naming requirements
+export const verifyAuth = requireAuth;
+export const isAdmin = requireAdmin;

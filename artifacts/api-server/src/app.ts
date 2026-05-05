@@ -29,6 +29,17 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+import path from "path";
+
 app.use("/api", router);
+
+// Serve frontend static files in production
+if (process.env.NODE_ENV === "production") {
+  const publicPath = path.resolve(process.cwd(), "../task-manager/dist/public");
+  app.use(express.static(publicPath));
+  app.get("*", (req, res) => {
+    res.sendFile(path.resolve(publicPath, "index.html"));
+  });
+}
 
 export default app;

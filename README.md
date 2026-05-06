@@ -1,12 +1,12 @@
 # Team Task Manager
 
-A full-stack team task management application built with React, Express, PostgreSQL, and JWT authentication.
+A full-stack team task management application built with React, Express, SQLite, and JWT authentication.
 
 ## Tech Stack
 
 - **Frontend**: React + Vite + TypeScript + Tailwind CSS
 - **Backend**: Node.js + Express 5
-- **Database**: PostgreSQL + Drizzle ORM
+- **Database**: SQLite + Drizzle ORM
 - **Authentication**: JWT (jsonwebtoken + bcryptjs)
 - **API**: RESTful, contract-first (OpenAPI → Orval codegen)
 
@@ -117,21 +117,21 @@ pnpm --filter @workspace/task-manager run dev
 - **project_members** — id, project_id, user_id
 - **tasks** — id, title, description, project_id, assigned_user_id, status (pending/in_progress/completed), due_date, created_at
 
-## Deployment on Railway
+## Deployment (Railway or Render)
 
-1. Create a new project on [Railway](https://railway.app)
-2. Add a PostgreSQL service
-3. Deploy from GitHub repository
-4. Set these environment variables in Railway:
-   - `DATABASE_URL` — auto-provided by Railway's PostgreSQL plugin
-   - `JWT_SECRET` — generate with `openssl rand -hex 32`
-   - `NODE_ENV=production`
-5. Set the build command: `pnpm run build`
-6. Set the start command: `pnpm --filter @workspace/api-server run start`
+This application is configured as a **Single-Service Monorepo**, meaning the backend automatically serves the frontend static files in production. You only need to deploy ONE service!
 
-For the frontend, deploy separately (Vercel, Netlify, or Railway static):
-- Build command: `pnpm --filter @workspace/task-manager run build`
-- Output directory: `artifacts/task-manager/dist/public`
+1. Create a new project on [Railway](https://railway.app) or [Render](https://render.com).
+2. Connect your GitHub repository.
+3. **Build Command**: `pnpm run build`
+4. **Start Command**: `pnpm --filter @workspace/api-server run start`
+5. Set these **Environment Variables**:
+   - `NODE_ENV` = `production`
+   - `JWT_SECRET` = `your-super-secret-jwt-key`
+   - `ADMIN_EMAIL` = `admin@example.com`
+6. *(Optional)* To prevent your SQLite database from resetting on every deployment, add a persistent Volume mounted to `/app/data` (if using Railway) or set a permanent disk (if using Render).
+
+Once deployed, the Express backend will automatically serve both the `/api` routes and the React frontend on the same live URL.
 
 ## Project Structure
 
